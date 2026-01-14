@@ -9,6 +9,7 @@ export interface Recommendation {
   title: string;
   description: string;
   impact: 'Critical' | 'High' | 'Medium' | 'Low';
+  category?: 'Performance' | 'Accessibility' | 'Best Practices' | 'SEO' | 'PWA';
 }
 
 export interface VulnerabilityResult {
@@ -30,6 +31,8 @@ export interface CoreWebVitals {
   fid: number; 
   tbt: number; 
   fcp: number; 
+  tti: number; // Time to Interactive
+  si: number;  // Speed Index
 }
 
 export interface SEOMetrics {
@@ -43,7 +46,25 @@ export interface SEOMetrics {
 export interface A11yMetrics {
   score: number;
   structuralIntegrity: 'High' | 'Medium' | 'Low';
-  predictability: number; // 0-100
+  predictability: number; 
+  signals: string[];
+}
+
+export interface BestPracticesMetrics {
+  score: number;
+  isHttps: boolean;
+  hasModernImageFormats: boolean;
+  isConsoleErrorFree: boolean;
+  aspectRatioCorrect: boolean;
+  signals: string[];
+}
+
+export interface PWAMetrics {
+  score: number;
+  hasManifest: boolean;
+  isInstallable: boolean;
+  hasServiceWorker: boolean;
+  themeColorDefined: boolean;
   signals: string[];
 }
 
@@ -65,6 +86,8 @@ export interface AdvancedMetrics {
   vitals: CoreWebVitals;
   seo: SEOMetrics;
   a11y: A11yMetrics;
+  bestPractices: BestPracticesMetrics;
+  pwa: PWAMetrics;
   social: SocialMetrics;
 }
 
@@ -91,7 +114,8 @@ export interface HealthReport {
     seo: string;
     security: string;
     accessibility: string;
-    aiReadiness: string;
+    bestPractices: string;
+    pwa: string;
   };
   recommendations: Recommendation[];
   sources: { title: string; uri: string }[];
