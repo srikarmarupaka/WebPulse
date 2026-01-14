@@ -1,0 +1,7 @@
+{
+  "name": "WebPulse Elite - Private Web Diagnostic",
+  "description": "Deterministic website intelligence platform. High-performance memory analysis, network profiling, and local security audits running entirely in your browser.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
