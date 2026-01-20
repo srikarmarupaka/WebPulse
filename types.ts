@@ -9,13 +9,14 @@ export interface Recommendation {
   title: string;
   description: string;
   impact: 'Critical' | 'High' | 'Medium' | 'Low';
-  category?: 'Performance' | 'Accessibility' | 'Best Practices' | 'SEO' | 'PWA';
+  category?: 'Performance' | 'Accessibility' | 'Best Practices' | 'SEO' | 'PWA' | 'Security' | 'Privacy';
 }
 
 export interface VulnerabilityResult {
   type: string;
   status: 'Safe' | 'Warning' | 'Vulnerable' | 'Critical';
   description: string;
+  remediation?: string;
 }
 
 export interface WaterfallRequest {
@@ -31,47 +32,35 @@ export interface CoreWebVitals {
   fid: number; 
   tbt: number; 
   fcp: number; 
-  tti: number; // Time to Interactive
-  si: number;  // Speed Index
+  tti: number; 
+  si: number;  
 }
 
-export interface SEOMetrics {
+export interface PrivacyMetrics {
   score: number;
-  protocol: 'Secure' | 'Unsecure';
-  urlStructure: 'Optimized' | 'Complex' | 'Unstructured';
-  tldAuthority: 'High' | 'Standard' | 'Low';
+  trackerDensity: 'Low' | 'Medium' | 'High';
+  fingerprintRisk: 'Low' | 'Medium' | 'High';
+  thirdPartyIsolation: boolean;
+  gdprReady: boolean;
   signals: string[];
 }
 
-export interface A11yMetrics {
+export interface SecurityMetrics {
   score: number;
-  structuralIntegrity: 'High' | 'Medium' | 'Low';
-  predictability: number; 
+  hstsEnabled: boolean;
+  cspStatus: 'Implemented' | 'Partial' | 'Missing';
+  xFrameOptions: 'Secure' | 'Risky';
+  sriEnabled: boolean;
+  fingerprintRisk: 'Low' | 'Medium' | 'High';
   signals: string[];
 }
 
-export interface BestPracticesMetrics {
-  score: number;
-  isHttps: boolean;
-  hasModernImageFormats: boolean;
-  isConsoleErrorFree: boolean;
-  aspectRatioCorrect: boolean;
-  signals: string[];
-}
-
-export interface PWAMetrics {
-  score: number;
-  hasManifest: boolean;
-  isInstallable: boolean;
-  hasServiceWorker: boolean;
-  themeColorDefined: boolean;
-  signals: string[];
-}
-
-export interface SocialMetrics {
-  score: number;
-  graphReadiness: 'Ready' | 'Partial' | 'Missing';
-  signals: string[];
+export interface ResourceDistribution {
+  jsWeight: number;
+  cssWeight: number;
+  imgWeight: number;
+  fontWeight: number;
+  totalBytes: number;
 }
 
 export interface AdvancedMetrics {
@@ -82,19 +71,22 @@ export interface AdvancedMetrics {
   domNodesCount: number;
   networkLatencyMs: number;
   carbonFootprintGrams: number;
+  treeEquivalence: number;
   waspCompliance: number;
   vitals: CoreWebVitals;
-  seo: SEOMetrics;
-  a11y: A11yMetrics;
-  bestPractices: BestPracticesMetrics;
-  pwa: PWAMetrics;
-  social: SocialMetrics;
+  seo: { score: number; protocol: string; urlStructure: string; signals: string[] };
+  a11y: { score: number; signals: string[] };
+  bestPractices: { score: number; signals: string[] };
+  pwa: { score: number; signals: string[] };
+  social: { score: number; graphReadiness: string; signals: string[] };
+  security: SecurityMetrics;
+  privacy: PrivacyMetrics;
+  resources: ResourceDistribution;
 }
 
 export interface TechStackItem {
   name: string;
   category: string;
-  version?: string;
 }
 
 export interface HealthReport {
@@ -114,18 +106,17 @@ export interface HealthReport {
     seo: string;
     security: string;
     accessibility: string;
-    bestPractices: string;
-    pwa: string;
+    privacy: string;
+    sustainability: string;
   };
   recommendations: Recommendation[];
   sources: { title: string; uri: string }[];
-  screenshotUrl?: string;
 }
 
 export interface DiagnosticState {
   loading: boolean;
   statusMessage: string;
-  error: { message: string; code?: string; type: 'Format' | 'Network' | 'Logic' | 'Unknown' } | null;
+  error: { message: string; type: 'Format' | 'Network' | 'Logic' | 'Unknown' } | null;
   report: HealthReport | null;
   monitoringEnabled: boolean;
   lastCheckTime: Date | null;

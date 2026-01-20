@@ -9,7 +9,7 @@ import WaterfallChart from './components/WaterfallChart';
 
 const App: React.FC = () => {
   const [url, setUrl] = useState('');
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [state, setState] = useState<DiagnosticState>({
     loading: false,
     statusMessage: '',
@@ -23,25 +23,23 @@ const App: React.FC = () => {
   const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const savedHistory = localStorage.getItem('webpulse_history_v4');
+    const savedHistory = localStorage.getItem('webpulse_history_v6');
     if (savedHistory) {
       try {
         setState(prev => ({ ...prev, history: JSON.parse(savedHistory) }));
       } catch (e) {
-        console.error("Failed to parse local history");
+        console.error("Failed to parse history");
       }
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('webpulse_history_v4', JSON.stringify(state.history));
+    localStorage.setItem('webpulse_history_v6', JSON.stringify(state.history));
   }, [state.history]);
 
   const validateUrl = (input: string): string | null => {
     const trimmed = input.trim();
     if (!trimmed) return null;
-    const urlPattern = /^(https?:\/\/)?([\w-]+\.)+[\w-]+(\/[\w- .\/?%&=]*)?$/i;
-    if (!urlPattern.test(trimmed)) return null;
     let testUrl = trimmed;
     if (!/^https?:\/\//i.test(testUrl)) testUrl = 'https://' + testUrl;
     try {
@@ -79,37 +77,20 @@ const App: React.FC = () => {
 
   const handleExport = () => {
     if (!reportRef.current) return;
-    const element = reportRef.current;
-    
     // @ts-ignore
     if (typeof html2pdf !== 'undefined') {
       const opt = {
-        margin: [10, 10, 10, 10],
-        filename: `WebPulse-Elite-Deterministic-Report-${state.report?.hostname || 'Audit'}.pdf`,
+        margin: [10, 10],
+        filename: `WebPulse-Elite-${state.report?.hostname}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { 
-          scale: 2, 
-          useCORS: true, 
-          letterRendering: true,
-          backgroundColor: isDark ? '#050608' : '#ffffff'
-        },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: isDark ? '#050608' : '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       };
       // @ts-ignore
-      html2pdf().set(opt).from(element).save();
+      html2pdf().set(opt).from(reportRef.current).save();
     } else {
       window.print();
     }
-  };
-
-  const getVitalStatus = (name: string, value: number) => {
-    if (name === 'CLS') return value < 0.1 ? 'text-emerald-500' : value < 0.25 ? 'text-amber-500' : 'text-rose-500';
-    if (name === 'LCP') return value < 2500 ? 'text-emerald-500' : value < 4000 ? 'text-amber-500' : 'text-rose-500';
-    if (name === 'FCP') return value < 1800 ? 'text-emerald-500' : value < 3000 ? 'text-amber-500' : 'text-rose-500';
-    if (name === 'TTI') return value < 3800 ? 'text-emerald-500' : value < 7300 ? 'text-amber-500' : 'text-rose-500';
-    if (name === 'TBT') return value < 200 ? 'text-emerald-500' : value < 600 ? 'text-amber-500' : 'text-rose-500';
-    return 'text-slate-500';
   };
 
   const getStatusBadge = (status: string) => {
@@ -123,15 +104,16 @@ const App: React.FC = () => {
   };
 
   const glossaryItems = [
-    { acronym: "LCP", name: "Largest Contentful Paint", desc: "Measures when the largest content element is visible." },
-    { acronym: "FCP", name: "First Contentful Paint", desc: "Measures when the browser renders the first bit of content." },
-    { acronym: "CLS", name: "Cumulative Layout Shift", desc: "Measures visual stability of the page layout." },
-    { acronym: "TTI", name: "Time to Interactive", desc: "Measures how long it takes for a page to become fully interactive." },
-    { acronym: "TBT", name: "Total Blocking Time", desc: "Measures the total amount of time that a page is blocked from responding to user input." },
-    { acronym: "SI", name: "Speed Index", desc: "How quickly the contents of a page are visibly populated." },
-    { acronym: "TTFB", name: "Time to First Byte", desc: "Time it takes for the server to send the first byte of the response." },
-    { acronym: "WASP", name: "Web Accessibility, Security, and Performance", desc: "An aggregate compliance score for overall quality standards." }
+    { acronym: "LCP", name: "Largest Paint", desc: "Main content visibility marker." },
+    { acronym: "TBT", name: "Total Blocking", desc: "User input delay threshold." },
+    { acronym: "WASP", name: "Quality Aggregate", desc: "Performance/A11y/Security compliance." },
+    { acronym: "HSTS", name: "Strict Transport", desc: "Forced HTTPS enforcement protocol." },
+    { acronym: "SRI", name: "Integrity Hash", desc: "Third-party asset verification hashes." },
+    { acronym: "DNA", name: "Asset Mapping", desc: "Heuristic mapping of resource density." },
+    { acronym: "XFO", name: "Frame Options", desc: "Protection against Clickjacking UI attacks." }
   ];
+
+  const getStatusColor = (val: number) => val > 90 ? 'text-emerald-500' : val > 70 ? 'text-amber-500' : 'text-rose-500';
 
   return (
     <div className={`min-h-screen transition-colors duration-500 ${isDark ? 'bg-[#050608] text-slate-100' : 'bg-[#f8fafc] text-slate-900'} pb-24`}>
@@ -141,94 +123,74 @@ const App: React.FC = () => {
             <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">W</div>
             <div className="flex flex-col">
               <span className="text-xl font-black tracking-tighter">WebPulse <span className="text-indigo-600">Elite</span></span>
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">High Precision Diagnostic</span>
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">Quantum Diagnostic Platform</span>
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <button onClick={() => setIsDark(!isDark)} className="p-2 rounded-lg bg-slate-200/50 dark:bg-slate-800 transition-transform active:scale-95">{isDark ? '☀️' : '🌙'}</button>
-            {state.report && (
-              <button 
-                onClick={handleExport} 
-                className="bg-indigo-600 text-white text-xs font-black px-4 py-2 rounded-lg shadow-md hover:bg-indigo-700 transition-all active:scale-95 flex items-center gap-2"
-              >
-                <span>Export Audit</span>
-                <span className="opacity-50">↓</span>
-              </button>
-            )}
+            <button onClick={() => setIsDark(!isDark)} className="p-2 rounded-lg bg-slate-200/50 dark:bg-slate-800 transition-all">{isDark ? '☀️' : '🌙'}</button>
+            {state.report && <button onClick={handleExport} className="bg-indigo-600 text-white text-xs font-black px-6 py-2 rounded-lg shadow-md hover:scale-105 active:scale-95 transition-all">Download Audit</button>}
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-6 mt-16">
         <section className="text-center mb-16 no-print">
-          <h1 className="text-4xl md:text-7xl font-black mb-6 tracking-tighter">
-            Pure <span className="text-indigo-600">Origin Analysis</span>.
+          <h1 className="text-5xl md:text-8xl font-black mb-8 tracking-tighter leading-none">
+            Deep <span className="text-indigo-600">Origin Probe</span>.
           </h1>
-          <form onSubmit={handleAnalyze} className="max-w-3xl mx-auto flex gap-3">
+          <form onSubmit={handleAnalyze} className="max-w-3xl mx-auto flex gap-3 p-2 bg-slate-500/5 rounded-2xl border border-slate-500/10 backdrop-blur-xl">
             <input
               type="text"
-              placeholder="Origin URL (e.g. google.com)"
-              className={`flex-1 px-6 py-4 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'} outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all`}
+              placeholder="Origin (e.g. apple.com)"
+              className={`flex-1 px-6 py-4 rounded-xl border-none outline-none ${isDark ? 'bg-transparent text-white' : 'bg-transparent text-slate-900'}`}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               disabled={state.loading}
             />
-            <button type="submit" disabled={state.loading} className="px-8 py-4 rounded-xl font-black text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg transition-all active:scale-95 disabled:opacity-50">
-              {state.loading ? 'Probing...' : 'Run Audit'}
+            <button type="submit" disabled={state.loading} className="px-10 py-4 rounded-xl font-black text-white bg-indigo-600 hover:bg-indigo-700 shadow-xl transition-all disabled:opacity-50">
+              {state.loading ? 'Probing...' : 'Analyze'}
             </button>
           </form>
-          {state.loading && <div className="mt-8 text-indigo-500 font-black uppercase text-xs animate-pulse tracking-widest">{state.statusMessage}</div>}
+          {state.loading && <div className="mt-8 text-indigo-500 font-black uppercase text-xs animate-pulse tracking-[0.4em]">{state.statusMessage}</div>}
         </section>
 
         {state.report && (
-          <div ref={reportRef} className="animate-in fade-in duration-700 slide-in-from-bottom-4 space-y-12">
-            <div className={`${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-100'} rounded-[2.5rem] p-10 border shadow-2xl`}>
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-12">
+          <div ref={reportRef} className="animate-in fade-in zoom-in duration-700 space-y-12">
+            <div className={`${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-white border-slate-200'} rounded-[3rem] p-12 border shadow-2xl relative overflow-hidden`}>
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-16">
                 
-                {/* Left Panel: Circular Scores & Local Stats */}
+                {/* Panel Left */}
                 <div className="xl:col-span-4 space-y-12">
                   <div className="flex flex-col items-center">
-                    <ScoreGauge score={state.report.overallScore} size={240} strokeWidth={20} color="#6366f1" label="Health Index" />
+                    <ScoreGauge score={state.report.overallScore} size={260} strokeWidth={22} color="#6366f1" label="Elite Index" />
                     
-                    <div className="mt-10 w-full grid grid-cols-2 gap-4">
-                      {state.report.scores.map((score, i) => (
-                        <div key={i} className={`p-5 rounded-3xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                          <div className="text-[9px] font-black text-slate-400 uppercase mb-1 tracking-widest">{score.category}</div>
-                          <div className={`text-2xl font-black`} style={{ color: score.color }}>{score.score}%</div>
+                    <div className="mt-12 w-full grid grid-cols-2 gap-4">
+                      {state.report.scores.map((s, i) => (
+                        <div key={i} className={`p-5 rounded-3xl border ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                          <div className="text-[10px] font-black text-slate-500 uppercase mb-2 tracking-widest">{s.category}</div>
+                          <div className="text-2xl font-black" style={{ color: s.color }}>{s.score}%</div>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  {/* High Efficiency Metrics */}
-                  <div className="space-y-5">
-                    <h3 className="text-sm font-black text-slate-500 dark:text-slate-400 flex items-center gap-3 uppercase tracking-[0.2em] border-b border-slate-500/10 pb-3">
-                      <span>📉</span> Efficiency & Network
-                    </h3>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                        <div className="text-[9px] font-black text-slate-400 uppercase mb-1">Latency</div>
-                        <div className="text-xl font-black text-indigo-500">{state.report.metrics.networkLatencyMs}ms</div>
-                      </div>
-                      <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                        <div className="text-[9px] font-black text-slate-400 uppercase mb-1">CO2 Footprint</div>
-                        <div className="text-xl font-black text-emerald-500">{state.report.metrics.carbonFootprintGrams}g</div>
-                      </div>
-                      <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                        <div className="text-[9px] font-black text-slate-400 uppercase mb-1">DOM Nodes</div>
-                        <div className="text-xl font-black text-amber-500">{state.report.metrics.domNodesCount}</div>
-                      </div>
-                      <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                        <div className="text-[9px] font-black text-slate-400 uppercase mb-1">WASP Compliance</div>
-                        <div className="text-xl font-black text-purple-500">{state.report.metrics.waspCompliance}%</div>
-                      </div>
+                  {/* Resource DNA */}
+                  <div className="space-y-6">
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-[0.3em] border-b border-slate-500/10 pb-4">Resource DNA Map</h3>
+                    <div className="grid grid-cols-10 gap-1.5">
+                      {Array.from({ length: 100 }).map((_, i) => {
+                         let color = 'bg-slate-800';
+                         if (i < (state.report!.metrics.resources.jsWeight / state.report!.metrics.resources.totalBytes * 100)) color = 'bg-amber-500';
+                         else if (i < ((state.report!.metrics.resources.jsWeight + state.report!.metrics.resources.cssWeight) / state.report!.metrics.resources.totalBytes * 100)) color = 'bg-purple-500';
+                         else if (i < ((state.report!.metrics.resources.jsWeight + state.report!.metrics.resources.cssWeight + state.report!.metrics.resources.imgWeight) / state.report!.metrics.resources.totalBytes * 100)) color = 'bg-emerald-500';
+                         return <div key={i} className={`h-2.5 rounded-sm ${color} opacity-40 hover:opacity-100 transition-opacity`} title="Resource Block" />
+                      })}
                     </div>
                   </div>
 
-                  <div className="space-y-5">
-                    <h3 className="text-sm font-black text-slate-500 dark:text-slate-400 flex items-center gap-3 uppercase tracking-[0.2em] border-b border-slate-500/10 pb-3">
-                      <span>🛡️</span> Integrity Profile
-                    </h3>
+                  {/* Security & Integrity Audit */}
+                  <div className="space-y-6">
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-[0.3em] border-b border-slate-500/10 pb-4">Security Integrity</h3>
                     <div className="grid gap-4">
                       {state.report.vulnerabilities.map((vuln, idx) => (
                         <div key={idx} className={`p-5 rounded-[1.5rem] border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
@@ -239,89 +201,90 @@ const App: React.FC = () => {
                             </span>
                           </div>
                           <p className="text-xs font-bold opacity-80 leading-relaxed text-slate-500 dark:text-slate-400">{vuln.description}</p>
+                          {vuln.remediation && (
+                             <div className="mt-2 text-[9px] font-black uppercase text-indigo-500 opacity-60">FIX: {vuln.remediation}</div>
+                          )}
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="space-y-5">
-                    <h3 className="text-sm font-black text-slate-500 dark:text-slate-400 flex items-center gap-3 uppercase tracking-[0.2em] border-b border-slate-500/10 pb-3">
-                      <span>🛠️</span> Detection Stack
-                    </h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      {state.report.techStack.map((tech, idx) => (
-                        <div key={idx} className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'} flex flex-col group transition-all`}>
-                          <span className="text-[11px] font-black text-indigo-600 uppercase tracking-tighter truncate">{tech.name}</span>
-                          <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">{tech.category}</span>
-                        </div>
-                      ))}
+                  {/* Sustainability */}
+                  <div className="space-y-6">
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-[0.3em] border-b border-slate-500/10 pb-4">Sustainability Audit</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/10">
+                         <div className="text-[9px] font-black text-emerald-600 uppercase mb-1">Carbon / Visit</div>
+                         <div className="text-lg font-black">{state.report.metrics.carbonFootprintGrams}g</div>
+                      </div>
+                      <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/10">
+                         <div className="text-[9px] font-black text-emerald-600 uppercase mb-1">Tree Equivalent</div>
+                         <div className="text-lg font-black">{state.report.metrics.treeEquivalence}</div>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Right Panel: Performance & Breakdowns */}
-                <div className="xl:col-span-8 space-y-10">
-                  <div className="border-b pb-8 border-slate-500/10 flex justify-between items-end">
+                {/* Panel Right */}
+                <div className="xl:col-span-8 space-y-12">
+                  <div className="flex justify-between items-end border-b border-slate-500/10 pb-10">
                     <div>
-                      <h2 className="text-xs font-black text-slate-400 mb-2 uppercase tracking-[0.3em]">{state.report.hostname}</h2>
-                      <h3 className="text-4xl font-black tracking-tighter">Diagnostic <span className="text-indigo-600">DNA</span> Matrix</h3>
+                      <h2 className="text-xs font-black text-slate-400 mb-2 uppercase tracking-[0.4em]">{state.report.hostname}</h2>
+                      <h3 className="text-5xl font-black tracking-tighter text-indigo-600">Deterministic DNA Profile</h3>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] font-black text-slate-400 uppercase mb-1 tracking-widest">Server Response</div>
-                      <div className="text-2xl font-black text-slate-500">{state.report.metrics.serverResponseTimeMs}ms</div>
+                       <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Privacy Index</div>
+                       <div className={`text-4xl font-black ${getStatusColor(state.report.metrics.privacy.score)}`}>{state.report.metrics.privacy.score}</div>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-6 gap-4">
                     {[
-                      { name: 'LCP', full: 'Largest Paint', value: state.report.metrics.vitals.lcp, unit: 'ms' },
-                      { name: 'FCP', full: 'First Paint', value: state.report.metrics.vitals.fcp, unit: 'ms' },
-                      { name: 'CLS', full: 'Layout Shift', value: state.report.metrics.vitals.cls, unit: '' },
-                      { name: 'TTI', full: 'Interactive', value: state.report.metrics.vitals.tti, unit: 'ms' },
-                      { name: 'TBT', full: 'Blocking', value: state.report.metrics.vitals.tbt, unit: 'ms' },
-                      { name: 'SI', full: 'Speed Index', value: state.report.metrics.vitals.si, unit: 'ms' },
-                    ].map((vital) => (
-                      <div key={vital.name} className="p-5 rounded-3xl bg-slate-500/5 border border-slate-500/10 hover:bg-slate-500/10 transition-all cursor-default">
-                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{vital.name}</div>
-                        <div className={`text-xl font-black ${getVitalStatus(vital.name, vital.value)}`}>
-                          {vital.value}{vital.unit}
-                        </div>
-                        <div className="text-[8px] font-bold text-slate-500 mt-1 truncate uppercase opacity-60">{vital.full}</div>
+                      { l: 'LCP', v: state.report.metrics.vitals.lcp, u: 'ms' },
+                      { l: 'TBT', v: state.report.metrics.vitals.tbt, u: 'ms' },
+                      { l: 'CLS', v: state.report.metrics.vitals.cls, u: '' },
+                      { l: 'Nodes', v: state.report.metrics.domNodesCount, u: '' },
+                      { l: 'Memory', v: state.report.metrics.memoryUsageMb, u: 'MB' },
+                      { l: 'Latency', v: state.report.metrics.networkLatencyMs, u: 'ms' },
+                    ].map(m => (
+                      <div key={m.l} className="p-5 rounded-3xl bg-slate-500/5 border border-slate-500/10">
+                        <div className="text-[9px] font-black text-slate-500 uppercase mb-2">{m.l}</div>
+                        <div className="text-xl font-black text-indigo-500">{m.v}{m.u}</div>
                       </div>
                     ))}
                   </div>
 
                   <WaterfallChart requests={state.report.waterfall} totalTime={state.report.metrics.loadTimeMs} />
-                  
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 pt-4">
-                    <Recommendations recommendations={state.report.recommendations} />
-                    <AnalysisDetails report={state.report} />
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                     <Recommendations recommendations={state.report.recommendations} />
+                     <AnalysisDetails report={state.report} />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Glossary Section */}
-            <div className={`${isDark ? 'bg-slate-900/30 border-slate-800' : 'bg-slate-100 border-slate-200'} rounded-[2rem] p-8 border no-print`}>
-              <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.3em] mb-8 text-center">Audit Acronym Glossary</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {glossaryItems.map((item, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-indigo-600 font-black text-sm">{item.acronym}</span>
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">— {item.name}</span>
+            {/* Glossary */}
+            <div className={`${isDark ? 'bg-slate-900/30 border-slate-800' : 'bg-slate-50 border-slate-200'} rounded-[2.5rem] p-12 border no-print`}>
+               <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-[0.4em] mb-10 text-center">Elite Diagnostic Glossary</h4>
+               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+                  {glossaryItems.map((item, idx) => (
+                    <div key={idx} className="space-y-2">
+                       <div className="flex items-center gap-3">
+                          <span className="text-indigo-600 font-black text-sm">{item.acronym}</span>
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">— {item.name}</span>
+                       </div>
+                       <p className="text-[11px] leading-relaxed text-slate-400 font-medium">{item.desc}</p>
                     </div>
-                    <p className="text-[11px] text-slate-400 font-medium leading-relaxed">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+               </div>
             </div>
           </div>
         )}
       </main>
 
-      <footer className="mt-20 text-center text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] no-print">
-        WebPulse Elite — Deterministic Logic Engine v2.0 (Browser-Only)
+      <footer className="mt-32 pb-20 text-center text-[10px] font-black text-slate-500 uppercase tracking-[0.5em] no-print">
+        WebPulse Elite Platform v6.0 — High Fidelity Deterministic Engine
       </footer>
     </div>
   );
