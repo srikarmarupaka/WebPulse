@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { performDiagnostic } from './services/scannerService';
 import { DiagnosticState, HealthReport } from './types';
 import ScoreGauge from './components/ScoreGauge';
@@ -37,18 +37,40 @@ const App: React.FC = () => {
     localStorage.setItem('webpulse_history_v6', JSON.stringify(state.history));
   }, [state.history]);
 
-  const validateUrl = (input: string): string | null => {
-    const trimmed = input.trim();
-    if (!trimmed) return null;
-    let testUrl = trimmed;
-    if (!/^https?:\/\//i.test(testUrl)) testUrl = 'https://' + testUrl;
-    try {
-      new URL(testUrl);
-      return testUrl;
-    } catch (e) {
-      return null;
+  // Comprehensive Deterministic Validation Engine
+  const validation = useMemo(() => {
+    const input = url.trim().toLowerCase();
+    if (!input) return { isValid: false, sanitized: '' };
+
+    // IPv4 Pattern
+    const ipv4Regex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
+    // IPv6 Pattern (Simplified but effective for browser context)
+    const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
+    // Domain Pattern (Strict standard for domains x.y)
+    const domainRegex = /^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/;
+
+    // If it's a pure IP, we assume http for the probe
+    if (ipv4Regex.test(input) || ipv6Regex.test(input)) {
+      return { isValid: true, sanitized: `http://${input}` };
     }
-  };
+
+    // If it already has a protocol, validate with URL API
+    if (/^https?:\/\//i.test(input)) {
+      try {
+        new URL(input);
+        return { isValid: true, sanitized: input };
+      } catch {
+        return { isValid: false, sanitized: '' };
+      }
+    }
+
+    // Check for naked domains like x.com or www.x.com
+    if (domainRegex.test(input.replace(/^www\./i, ''))) {
+      return { isValid: true, sanitized: `https://${input}` };
+    }
+
+    return { isValid: false, sanitized: '' };
+  }, [url]);
 
   const triggerDiagnostic = async (targetUrl: string) => {
     setState(prev => ({ ...prev, loading: true, error: null, statusMessage: 'Connecting to origin...' }));
@@ -67,12 +89,8 @@ const App: React.FC = () => {
 
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
-    const sanitizedUrl = validateUrl(url);
-    if (!sanitizedUrl) {
-      setState(prev => ({ ...prev, error: { message: 'Enter a valid URL.', type: 'Format' } }));
-      return;
-    }
-    triggerDiagnostic(sanitizedUrl);
+    if (!validation.isValid) return;
+    triggerDiagnostic(validation.sanitized);
   };
 
   const handleExport = () => {
@@ -138,19 +156,30 @@ const App: React.FC = () => {
           <h1 className="text-5xl md:text-8xl font-black mb-8 tracking-tighter leading-none">
             Deep <span className="text-indigo-600">Origin Probe</span>.
           </h1>
-          <form onSubmit={handleAnalyze} className="max-w-3xl mx-auto flex gap-3 p-2 bg-slate-500/5 rounded-2xl border border-slate-500/10 backdrop-blur-xl">
+          <form onSubmit={handleAnalyze} className={`max-w-3xl mx-auto flex gap-3 p-2 rounded-2xl border transition-all duration-300 ${validation.isValid ? 'border-indigo-500/40 shadow-[0_0_30px_rgba(99,102,241,0.1)] bg-indigo-500/5' : 'border-slate-500/10 bg-slate-500/5'} backdrop-blur-xl`}>
             <input
               type="text"
-              placeholder="Origin (e.g. apple.com)"
-              className={`flex-1 px-6 py-4 rounded-xl border-none outline-none ${isDark ? 'bg-transparent text-white' : 'bg-transparent text-slate-900'}`}
+              placeholder="Enter Domain or IP (e.g. google.com or 1.1.1.1)"
+              className={`flex-1 px-6 py-4 rounded-xl border-none outline-none bg-transparent ${isDark ? 'text-white' : 'text-slate-900'}`}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               disabled={state.loading}
+              spellCheck={false}
+              autoComplete="off"
             />
-            <button type="submit" disabled={state.loading} className="px-10 py-4 rounded-xl font-black text-white bg-indigo-600 hover:bg-indigo-700 shadow-xl transition-all disabled:opacity-50">
+            <button 
+              type="submit" 
+              disabled={state.loading || !validation.isValid} 
+              className={`px-10 py-4 rounded-xl font-black text-white shadow-xl transition-all ${validation.isValid ? 'bg-indigo-600 hover:bg-indigo-700 hover:scale-[1.02] active:scale-95' : 'bg-slate-600 opacity-30 cursor-not-allowed grayscale'}`}
+            >
               {state.loading ? 'Probing...' : 'Analyze'}
             </button>
           </form>
+          <div className="mt-4 flex justify-center gap-4">
+            <span className={`text-[9px] font-black uppercase tracking-widest transition-opacity ${validation.isValid ? 'text-indigo-400 opacity-100' : 'opacity-30'}`}>
+              {validation.isValid ? 'Ready for Audit' : 'Awaiting Valid Origin'}
+            </span>
+          </div>
           {state.loading && <div className="mt-8 text-indigo-500 font-black uppercase text-xs animate-pulse tracking-[0.4em]">{state.statusMessage}</div>}
         </section>
 
